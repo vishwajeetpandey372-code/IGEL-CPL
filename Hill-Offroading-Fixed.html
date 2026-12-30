@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hill Offroading — Pahar Cycle</title>
+<meta name="description" content="A Bengali hill cycling game. Pedal, jump over rocks, collect coins and beat your best distance.">
+<meta name="claude:search" content="A simple offroad bicycle game for phones. Pedal over hills, jump rocks, collect coins and finish small tasks. Side view mountain trail with Bengali text in Latin letters.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;background:#14213d;color:#fff;font-family:system-ui,sans-serif}
+body{display:flex;flex-direction:column;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
+#top{padding:6px;text-align:center;font-size:15px;line-height:1.5}
+#wrap{flex:1;min-height:0;width:100%;display:flex;justify-content:center;position:relative}
+canvas{height:100%;max-width:100%;width:auto;aspect-ratio:3/5;object-fit:contain;display:block}
+#msg{position:absolute;inset:0;margin:auto;width:min(280px,85%);height:max-content;background:#14213df2;border:2px solid #fca311;border-radius:14px;padding:16px;text-align:center}
+button{font:700 18px system-ui;background:#fca311;color:#14213d;border:0;border-radius:10px;padding:12px 24px}
+#pad{display:flex;gap:10px;width:100%;max-width:420px;padding:8px;box-sizing:border-box}
+#pad{justify-content:center;gap:28px}
+#pad button{width:56px;height:56px;padding:0;border-radius:50%;font-size:24px}
+</style></head><body>
+<div id="top">Task shesh korle level barbe</div>
+<div id="wrap"><canvas width="360" height="600"></canvas>
+<div id="msg"><h2>Hill Offroading</h2><p id="info">🚴 chepe egiye jan, ⏫ diye pathor par korun.</p><button id="go">Shuru korun</button></div></div>
+<div id="pad"><button id="B" aria-label="Brake">🛑</button><button id="J" aria-label="Laaf">⏫</button><button id="P" aria-label="Pedal">🚴</button></div>
+<script>
+const $=i=>document.getElementById(i),x=document.querySelector('canvas').getContext('2d');
+const T=[['coin',5,'5 ta coin nin'],['rock',5,'5 ta pathor par korun'],['dist',300,'300 m jan']];
+let on=false,pos=0,v=0,h=0,vy=0,air=false,gas=false,brake=false,last=0,lv=0,st={coin:0,rock:0,dist:0},base=0,rocks=[],coins=[],next=500,best=0;
+try{best=+localStorage.getItem('pbest')||0}catch(e){}
+const g=w=>430+Math.sin(w/170)*45+Math.sin(w/67)*16+Math.sin(w/410)*60;
+let ac,tick=0;
+function beep(f,d,type='square',vol=.08,to=f){if(!ac)return;const o=ac.createOscillator(),q=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);q.gain.setValueAtTime(vol,t);q.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(q).connect(ac.destination);o.start(t);o.stop(t+d)}
+function reset(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}pos=v=vy=h=lv=base=0;air=false;st={coin:0,rock:0,dist:0};rocks=[];coins=[];next=500;h=g(100);on=true;$('msg').hidden=true}
+function jump(){if(on&&!air){vy=-430;air=true;beep(250,.2,'sine',.15,700)}}
+function hold(id,f){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();f(true)});['pointerup','pointercancel','pointerleave'].forEach(t=>b.addEventListener(t,()=>f(false)))}
+hold('P',d=>gas=d);hold('B',d=>brake=d);hold('J',d=>d&&jump());
+const key=(e,d)=>{if(e.key=='ArrowRight')gas=d;if(e.key=='ArrowLeft')brake=d;if(d&&(e.key==' '||e.key=='ArrowUp'))jump()};
+addEventListener('keydown',e=>key(e,true));addEventListener('keyup',e=>key(e,false));
+$('go').onclick=reset;
+function end(){if(!on)return;on=false;gas=brake=false;const m=st.dist|0;best=Math.max(best,m);try{localStorage.setItem('pbest',best)}catch(e){}
+$('info').textContent=`Pore gelen! ${m} m, ${st.coin} coin. Best: ${best} m`;$('go').textContent='Try again';$('msg').hidden=false}
+function line(...p){x.beginPath();x.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)x.lineTo(p[i],p[i+1]);x.stroke()}
+function circle(a,b,r){x.beginPath();x.arc(a,b,r,0,7)}
+function grad(a,b,c,d){const q=x.createLinearGradient(0,a,0,b);q.addColorStop(0,c);q.addColorStop(1,d);return q}
+function range(k,base,amp,col,snow){const o=pos*k,f=w=>base-amp*(.55*Math.abs(Math.sin(w/97))+.3*Math.abs(Math.sin(w/41))+.15*Math.abs(Math.sin(w/17)));
+x.save();x.beginPath();x.moveTo(0,600);for(let i=0;i<=360;i+=4)x.lineTo(i,f(o+i));x.lineTo(360,600);x.fillStyle=col;x.fill();
+if(snow){x.clip();x.fillStyle='#f1f5f9';x.beginPath();x.moveTo(0,0);for(let i=0;i<=360;i+=4)x.lineTo(i,base-amp*.68+Math.sin((o+i)/7)*7);x.lineTo(360,0);x.fill()}x.restore()}
+function trail(dy){x.beginPath();x.moveTo(0,600);for(let i=0;i<=360;i+=4)x.lineTo(i,g(pos+i)+dy);x.lineTo(360,600)}
+function wheel(a){x.save();x.translate(a,0);x.strokeStyle='#161616';x.lineWidth=5;circle(0,0,16);x.stroke();
+x.strokeStyle='#cbd5e1';x.lineWidth=1;circle(0,0,12);x.stroke();x.rotate(pos/16);for(let i=0;i<6;i++){x.rotate(Math.PI/6);line(-12,0,12,0)}x.restore()}
+function draw(){
+x.lineCap=x.lineJoin='round';
+x.fillStyle=grad(0,420,'#3a78b5','#ffd9a8');x.fillRect(0,0,360,600);
+x.fillStyle='#fff3c4';circle(285,90,28);x.fill();
+x.fillStyle='#ffffffaa';for(let i=0;i<3;i++){const a=((i*170-pos*.03)%500+500)%500-60,b=70+i*45;for(const [p,q,r] of [[0,0,16],[18,-7,21],[40,1,15]]){circle(a+p,b+q,r);x.fill()}}
+range(.08,400,240,'#6b7f9e',true);range(.2,440,150,'#47685f');range(.4,480,100,'#2f4f3a');
+for(let i=0;i<5;i++){const a=((i*97-pos*.6)%485+485)%485-60,b=g(pos+a)+8;x.fillStyle='#4a3022';x.fillRect(a-2,b-20,4,22);x.fillStyle='#1f4d2b';
+for(let j=0;j<3;j++){x.beginPath();x.moveTo(a-17+j*3,b-16-j*14);x.lineTo(a,b-44-j*14);x.lineTo(a+17-j*3,b-16-j*14);x.fill()}}
+trail(0);x.fillStyle=grad(380,600,'#9c6b43','#3f2a1d');x.fill();
+x.fillStyle='#c69c6d';for(let w=Math.ceil(pos/23)*23;w<pos+360;w+=23){circle(w-pos,g(w)+18+(w*7%90),1.5+w%3);x.fill()}
+x.strokeStyle='#5f8f3e';x.lineWidth=7;x.beginPath();for(let i=0;i<=360;i+=4)x.lineTo(i,g(pos+i));x.stroke();
+const wet=w=>w%800>230&&w%800<430;
+for(let i=0;i<=360;i+=4){const w=pos+i;if(!wet(w))continue;const b=g(w);x.fillStyle='#1d78b5';x.fillRect(i-2,b-6,5,60);x.fillStyle='#bfe9ff';x.fillRect(i-2,b-5+Math.sin(w/9+last/150)*3,5,3)}
+for(const r of rocks){const a=r.w-pos,b=g(r.w);x.fillStyle=grad(b-22,b+4,'#b8bec6','#4b5058');x.beginPath();x.moveTo(a-15,b+3);x.lineTo(a-11,b-13);x.lineTo(a-1,b-20);x.lineTo(a+11,b-12);x.lineTo(a+15,b+3);x.fill()}
+for(const c of coins){x.fillStyle='#ffd60a';circle(c.w-pos,c.y,11);x.fill();x.strokeStyle='#b7791f';x.lineWidth=2;circle(c.w-pos,c.y,7);x.stroke()}
+const y=on?h:g(pos+100),cx=Math.cos(pos/15)*7,cy=Math.sin(pos/15)*7;
+x.save();x.translate(100,y-18);x.rotate(air?-.12:Math.atan((g(pos+120)-g(pos+80))/40));
+const leg=(px,py,col)=>{x.strokeStyle=col;x.lineWidth=6;line(-9,-30,(px-9)/2+10,(py-30)/2-3,px,py)};
+leg(-cx,-cy,'#111827');wheel(-23);wheel(23);
+x.strokeStyle='#d62839';x.lineWidth=3.5;line(-23,0,-9,-22,13,-24,0,0,-23,0);line(0,0,-10,-27);
+x.strokeStyle='#222';line(23,0,11,-32,17,-34);line(-15,-28,-4,-28);circle(0,0,5);x.stroke();line(-cx,-cy,cx,cy);
+leg(cx,cy,'#243b63');
+x.strokeStyle='#f77f00';x.lineWidth=10;line(-9,-31,5,-48);
+x.strokeStyle='#c68642';x.lineWidth=4;line(4,-46,9,-37,16,-34);
+x.fillStyle='#c68642';circle(11,-57,7);x.fill();
+x.fillStyle='#1d3557';x.beginPath();x.arc(11,-59,9,Math.PI,0);x.fill();x.restore()}
+function loop(t){
+const dt=Math.min((t-last)/1000,.04)||0;last=t;
+if(on){
+const slope=(g(pos+110)-g(pos+90))/20;
+if(!air)v+=((gas?220:0)-(brake?300:0)+slope*180-v*.7)*dt;
+v=Math.max(0,Math.min(v,320));if(!air&&(pos+100)%800>230&&(pos+100)%800<430)v=Math.min(v,140);pos+=v*dt;st.dist=pos/15;
+const floor=g(pos+100);
+if(air){vy+=1000*dt;h+=vy*dt;if(h>=floor){h=floor;air=false;vy=0}}else h=floor;
+while(next<pos+500){if(Math.random()<.5)rocks.push({w:next});else coins.push({w:next,y:g(next)-30-Math.random()*60});next+=Math.max(170,300-lv*20)+Math.random()*120}
+for(const r of rocks){const d=r.w-pos-100;if(Math.abs(d)<22&&h>g(r.w)-20)end();if(!r.done&&d<-30){r.done=1;st.rock++}}
+coins=coins.filter(c=>{if(Math.abs(c.w-pos-100)<28&&Math.abs(c.y-(h-35))<45){st.coin++;beep(988,.15,'square',.07,1319);return false}return c.w>pos-20});
+rocks=rocks.filter(r=>r.w>pos-20);
+const k=T[lv%3];
+if(st[k[0]]-base>=k[1]){lv++;base=st[T[lv%3][0]];}
+$('top').innerHTML=`Level ${lv+1}: <b>${T[lv%3][2]}</b><br>${st.dist|0} m | Coin ${st.coin} | Pathor ${st.rock}`}
+draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop)
+</script></body></html>
